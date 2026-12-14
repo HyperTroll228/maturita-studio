@@ -27,13 +27,20 @@ jobs:
         run: |
           rm -rf www
           mkdir -p www
-          if [ -f "web-bundle.zip" ]; then
-            unzip -q web-bundle.zip -d www
-          else
-            echo "ERROR: web-bundle.zip not found!"
-            exit 1
-          fi
+          python3 - << 'EOF'
+          import os, zipfile
+          with zipfile.ZipFile("web-bundle.zip") as z:
+              for info in z.infolist():
+                  rel = info.filename.replace("\\", "/")
+                  if rel.endswith("/"):
+                      continue
+                  dst = os.path.join("www", rel)
+                  os.makedirs(os.path.dirname(dst), exist_ok=True)
+                  with z.open(info) as src, open(dst, "wb") as out:
+                      out.write(src.read())
+          EOF
           ls -la www
+          ls -la www/sources/pcg
 
       - name: Install Capacitor & Generate iOS Project
         run: |
