@@ -1,0 +1,114 @@
+name: Build Maturita Studio iPhone (.ipa)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-14
+    env:
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Unpack web bundle into www/
+        run: |
+          rm -rf www
+          mkdir -p www
+          if [ -f "web-bundle.zip" ]; then
+            unzip -q web-bundle.zip -d www
+          else
+            echo "ERROR: web-bundle.zip not found!"
+            exit 1
+          fi
+          ls -la www
+
+      - name: Install Capacitor & Generate iOS Project
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Set Maturita Studio App Icon (1024x1024)
+        run: |
+          ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          if [ -f "www/icons/icon-512.png" ] && [ -d "$ICON_DIR" ]; then
+            for png in "$ICON_DIR"/*.png; do
+              [ -f "$png" ] && sips -s format png -z 1024 1024 www/icons/icon-512.png --out "$png"
+            done
+            sips -s format png -z 1024 1024 www/icons/icon-512.png --out "$ICON_DIR/AppIcon-512@2x.png"
+          fi
+
+      - name: Ensure CocoaPods workspace is ready
+        run: |
+          cd ios/App
+          if [ -f "Podfile" ] && [ ! -d "App.xcworkspace" ]; then
+            pod install
+          fi
+
+      - name: Build Unsigned ARM64 iOS App (.ipa)
+        run: |
+          cd ios/App
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild \
+              -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_IDENTITY="" \
+              DEVELOPMENT_TEAM="" \
+              clean build
+          else
+            xcodebuild \
+              -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_IDENTITY="" \
+              DEVELOPMENT_TEAM="" \
+              clean build
+          fi
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 2 -name "*.app" | head -n 1)
+          echo "Found app bundle: $APP_PATH"
+          test -n "$APP_PATH"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/App.app
+          zip -r -9 ../../MaturitaStudio.ipa Payload
+          ls -lh ../../MaturitaStudio.ipa
+
+      - name: Upload MaturitaStudio.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaturitaStudio-iPhone-IPA
+          path: MaturitaStudio.ipa
+          retention-days: 90
+
+      - name: Publish MaturitaStudio.ipa to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" MaturitaStudio.ipa \
+            --title "Maturita Studio iPhone ($TAG)" \
+            --notes "Hotová nativní iPhone aplikace MaturitaStudio.ipa. Stáhni soubor níže a nainstaluj do iPhonu přes Sideloadly (https://sideloadly.io) nebo AltStore." || true
