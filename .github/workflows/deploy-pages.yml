@@ -1,0 +1,55 @@
+name: Deploy Maturita Studio iPhone Web App (GitHub Pages)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack web bundle into www/
+        run: |
+          rm -rf www
+          mkdir -p www
+          python3 - << 'EOF'
+          import os, zipfile
+          with zipfile.ZipFile("web-bundle.zip") as z:
+              for info in z.infolist():
+                  rel = info.filename.replace("\\", "/")
+                  if rel.endswith("/"):
+                      continue
+                  dst = os.path.join("www", rel)
+                  os.makedirs(os.path.dirname(dst), exist_ok=True)
+                  with z.open(info) as src, open(dst, "wb") as out:
+                      out.write(src.read())
+          EOF
+          touch www/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
