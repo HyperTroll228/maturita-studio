@@ -1,0 +1,14 @@
+{
+  "appId": "cz.maturitastudio.app2027",
+  "appName": "Maturita Studio",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "automatic",
+    "allowsLinkPreview": true,
+    "scrollEnabled": true,
+    "backgroundColor": "#0f0f0d"
+  },
+  "server": {
+    "iosScheme": "https"
+  }
+}

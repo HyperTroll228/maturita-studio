@@ -1,0 +1,19 @@
+{
+  "name": "maturita-studio-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nativní iOS obal (Capacitor) pro Maturita Studio 2027 – generuje .ipa pro iPhone",
+  "scripts": {
+    "sync:web": "node sync-web.js",
+    "cap:add:ios": "npx cap add ios",
+    "cap:sync": "npm run sync:web && npx cap sync ios",
+    "cap:open:ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/ios": "^6.2.0"
+  }
+}
