@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-ios-ipa:
-    runs-on: macos-14
+    runs-on: macos-latest
     env:
       LANG: en_US.UTF-8
       LC_ALL: en_US.UTF-8
